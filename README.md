@@ -44,19 +44,30 @@ This system separates what the model is **allowed to answer from memory** (nothi
 | **LLM-as-judge score** | **2.5 / 3** | Scored by Claude Haiku: 3=correct+cited, 2=mostly correct, 1=partial |
 | **Programmatic grounded** | **93.75%** | Dollar figures cross-checked against Layer 1; near-all answers cite verifiable numbers |
 
-Full traces and A/B reranking comparison logged to **[W&B Weave →](https://wandb.ai/gao-fan-northeastern-university/pharma-rag-eval/weave/evaluations)**
+**W&B Weave A/B evaluation** (baseline vs reranking, Evaluation:v3, June 5 2026):
 
-**Key finding from A/B eval:** Reranking (`cross-encoder/ms-marco-MiniLM-L-2-v2`) produces identical llm_score (2.5) with +30s latency — not worth enabling by default.
+| Metric | Baseline | With reranking |
+|--------|----------|----------------|
+| llm_score mean (0–3, LLM-as-judge) | **2.5** | **2.5** |
+| citation has_citation true_fraction | 0.625 | 0.625 |
+| refusal_correctness correct | 15/16 = 93.75% | 15/16 = 93.75% |
+| hallucinated | **0** | **0** |
+| refused (6 unanswerable + 1 false) | 7/16 | 7/16 |
+| programmatic grounded true_fraction | 93.75% | 81.25% |
+| model_latency mean | 223s | 192s |
 
-**Improvement over iterations** (from Weave history):
+**Key finding:** Reranking produces identical llm_score with +30s latency — not worth enabling. Default changed to off.
 
-```
-Early version   llm_score 0.7  — pre-fix; 1 hallucination on unanswerable trap
-Baseline        llm_score 1.0  — before Layer 1 augmentation
-Mid-iteration   llm_score 1.6
-Current         llm_score 2.5  — after Layer 1 augmentation + verification fixes
-```
+**Score progression across 12 Weave runs:**
 
+| Version | llm_score | Notes |
+|---------|-----------|-------|
+| Early | 0.7 | 1 hallucination on unanswerable trap |
+| Baseline | 1.0 | Before Layer 1 augmentation |
+| Mid-iteration | 1.6 | Partial fixes |
+| **Current** | **2.5** | After Layer 1 augmentation + verification fixes |
+
+Full traces: **[W&B Weave →](https://wandb.ai/gao-fan-northeastern-university/pharma-rag-eval/weave/evaluations)** (team-private; raw export below)  
 Exported evaluation data: [`weave_export_pharma-rag-eval_2026-06-05.jsonl`](./weave_export_pharma-rag-eval_2026-06-05.jsonl)
 
 ---
