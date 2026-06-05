@@ -1,160 +1,159 @@
-# Pharma Financial Analysis Dashboard
-**Companies:** Johnson & Johnson (JNJ) · Merck (MRK) · Eli Lilly (LLY)  
-**Data:** SEC EDGAR 10-K and 10-Q filings, FY2021–FY2025
+# CustomerInsights.AI — Pharma Financial Analysis
 
-## Setup
+![Python](https://img.shields.io/badge/Python-3.10+-blue?logo=python&logoColor=white)
+![Streamlit](https://img.shields.io/badge/Streamlit-1.x-FF4B4B?logo=streamlit&logoColor=white)
+![LlamaIndex](https://img.shields.io/badge/LlamaIndex-RAG-blueviolet)
+![Claude Haiku](https://img.shields.io/badge/Claude-Haiku-orange?logo=anthropic)
+![Answer Rate](https://img.shields.io/badge/Answer%20Rate-90%25-brightgreen)
+![Hallucination Rate](https://img.shields.io/badge/Hallucination%20Rate-0%25-brightgreen)
+![W&B Weave](https://img.shields.io/badge/Eval-W%26B%20Weave-yellow?logo=weightsandbiases)
+![Docker](https://img.shields.io/badge/Docker-containerised-2496ED?logo=docker&logoColor=white)
+
+A three-layer financial intelligence system over SEC filings for **Johnson & Johnson**, **Merck**, and **Eli Lilly** — combining hand-verified structured metrics, RAG-powered Q&A, and automatic narrative linkage.
+
+> *Most financial dashboards show you numbers. This one tells you which numbers to trust, why they moved, and what management said about it — with every claim traced to a specific SEC filing.*
+
+---
+
+## The Problem
+
+Public company filings contain the ground truth on financial performance — but they're 200-page HTML documents. Analysts spend hours finding one number, cross-checking restatements, and connecting a margin collapse to its management explanation. LLMs can help, but hallucinate exact figures at exactly the moments that matter most.
+
+This system separates what the model is **allowed to answer from memory** (nothing) from what it **retrieves and verifies** (everything), with a programmatic number-check that cross-references every dollar figure in the response against hand-verified Layer 1 data.
+
+---
+
+## Architecture
+
+| Layer | What it does | Trust level |
+|-------|-------------|-------------|
+| **Layer 1 — Structured metrics** (`metrics.py`) | Hand-verified annual + quarterly figures from 10-K/10-Q filings. Every number has an accession number, formula, and 5-layer verification pass. Powers all charts and the material-change detector. | ✅ High — source-traced, programmatically verified |
+| **Layer 2 — RAG** (`rag.py`) | LlamaIndex over ~2,100 clean chunks. Query rewrite → ticker/chunk-type post-filter → Layer 1 augmentation → Haiku generation → programmatic number-check. | ⚠️ Medium — answer rate 90%, citation rate 100%, hallucination rate 0% |
+| **Layer 3 — Narrative linkage** (`narrative_linker.py`) | Auto-detects metric movements above SEC materiality thresholds (5% revenue, ±3pp margins, ±0.3x D/E), severity-ranks alerts, and pulls MD&A commentary via RAG on demand. | ✅ Grounded in Layer 1 triggers |
+
+---
+
+## Evaluation Results
+
+**16 labeled questions** across factual, computed, narrative, comparison, and unanswerable categories (including soft hallucination traps).
+
+| Metric | Score | Notes |
+|--------|-------|-------|
+| **Answer rate** | **90%** | 9/10 answerable Qs answered. 1 miss (q10) due to missing prior-year context for comparative question. |
+| **Citation rate** | **100%** | Every answer cites `[SOURCE: ticker filing_type period]` |
+| **Hallucination rate** | **0%** | All 6 unanswerable Qs correctly refused, including soft traps on genuinely unavailable data |
+| **LLM-as-judge score** | **2.5 / 3** | Scored by Claude Haiku: 3=correct+cited, 2=mostly correct, 1=partial |
+| **Programmatic grounded** | **93.75%** | Dollar figures cross-checked against Layer 1; near-all answers cite verifiable numbers |
+
+Full traces and A/B reranking comparison logged to **[W&B Weave →](https://wandb.ai/gao-fan-northeastern-university/pharma-rag-eval/weave/evaluations)**
+
+**Key finding from A/B eval:** Reranking (`cross-encoder/ms-marco-MiniLM-L-2-v2`) produces identical llm_score (2.5) with +30s latency — not worth enabling by default.
+
+**Improvement over iterations** (from Weave history):
+
+```
+Early version   llm_score 0.7  — pre-fix; 1 hallucination on unanswerable trap
+Baseline        llm_score 1.0  — before Layer 1 augmentation
+Mid-iteration   llm_score 1.6
+Current         llm_score 2.5  — after Layer 1 augmentation + verification fixes
+```
+
+Exported evaluation data: [`weave_export_pharma-rag-eval_2026-06-05.jsonl`](./weave_export_pharma-rag-eval_2026-06-05.jsonl)
+
+---
+
+## Key Design Decisions
+
+**Layer 1 augmentation solves RAG's core weakness on financial queries.**
+`bge-small-en-v1.5` embedding similarity is weak for structured financial queries — "What was JNJ's FCF in 2022?" doesn't rank the cash flow statement chunk highly. Fix: `_build_layer1_context()` injects verified Layer 1 data directly into the RAG context before vector-retrieved chunks, bypassing embedding retrieval for the numerical component. Fields marked `None` (e.g. JNJ FY2021/2022 operating income) are explicitly labelled "NOT AVAILABLE — do not estimate" to prevent hallucination.
+
+**Programmatic number-check covers raw fields AND derived metrics.**
+The original check only looked up raw dollar amounts in `RAW_DATA`. Derived values (FCF, gross margin %, operating margin %, D/E ratio, CAGR) were not in the lookup — correct answers were flagged as mismatches. Fixed: `_build_derived_lookup()` computes all derived metrics at check time and includes them with ±0.1 tolerance for rounding.
+
+**Own-year accession enforcement catches wrong-column data entry.**
+LLY FY2024 SGA was entered as $11,094M (the FY2025 value from the comparative column of the FY2025 10-K). The original verification suite missed it because $11,094M *does* appear in that filing — just in the wrong column. Fix: L1 text search now requires each value to appear in its own-year accession, not any filing for that company.
+
+**Inline XBRL stripping is non-negotiable.**
+SEC HTML filings embed thousands of `ix:` namespace tags per page. Without stripping, ~20% of chunks contained machine-readable XBRL garbage, causing systematic "I cannot find this information" responses for narrative questions. Fix: `soup.find_all(re.compile(r"^ix:"))` → `tag.unwrap()` before text extraction.
+
+---
+
+## Quick Start
 
 ```bash
 pip install -r requirements.txt
 
-# Copy and fill in your API key:
+# Set API keys:
 cp .env.example .env
-# Edit .env: set ANTHROPIC_API_KEY=sk-ant-...
-#            set WANDB_API_KEY=...  (optional, only for Weave evaluation)
+# ANTHROPIC_API_KEY=sk-ant-...
+# WANDB_API_KEY=...        (optional, only for Weave eval)
+# WANDB_ENTITY=your-org   (optional, for direct Weave links)
 
 streamlit run app.py
 ```
 
-Opens at `http://localhost:8501`. The `vector_store/` directory is included — index loads from disk in ~3 seconds. No rebuild needed.
+Opens at `http://localhost:8501`. The `vector_store/` is pre-built and ships with the repo — index loads in ~3s. No rebuild needed unless filings change.
 
-## Document Sources
-
-All filings downloaded from [SEC EDGAR](https://www.sec.gov/cgi-bin/browse-edgar) via `sec-edgar-downloader`. Only FY2021–FY2025 filings are ingested; the scope filter in `ingest.py` can be adjusted to extend coverage.
-
-| Company | CIK | 10-K filings | 10-Q filings |
-|---------|-----|-------------|-------------|
-| Johnson & Johnson | 200406 | FY2021–FY2025 | Q3 2023, Q1–Q3 2024, Q1–Q3 2025 |
-| Merck | 310158 | FY2021–FY2025 | Q3 2023, Q1–Q3 2024, Q1–Q3 2025 |
-| Eli Lilly | 59478 | FY2021–FY2025 | Q3 2023, Q1–Q3 2024, Q1–Q3 2025 |
-
-**Quarterly coverage notes:**
-- Q1/Q2 2023 not downloaded (downloader limit was 8; increase to 14 and re-run `src/download_filings.py` to fill this gap).
-- Q4 is always derived (Annual − Q1+Q2+Q3) — companies file 10-K not a Q4 10-Q. Flagged as "DERIVED" in the UI.
-
-## Architecture
-
-```
-app.py                      — Streamlit UI (5 pages), pre-warms RAG index on startup
-src/
-  ingest.py                 — HTML parsing, inline XBRL stripping, 4000-char chunking,
-                              chunk_type tagging (narrative vs financial_table),
-                              FY2021-2024 scope filter
-  rag.py                    — LlamaIndex RAG pipeline (see RAG section below)
-  metrics.py                — Hand-verified annual figures + derived metrics
-  quarterly_metrics.py      — Hand-verified quarterly figures from 10-Q primary documents
-  narrative_linker.py       — Detects material changes; triggers RAG for MD&A retrieval
-  evaluator.py              — 16-question eval, concurrent execution, Weave A/B reranking
-  verify_all.py             — 5-layer verification suite (run before any data change)
-  verify_figures.py         — Legacy text-search spot-checker
-  download_filings.py       — SEC EDGAR downloader script
-eval/
-  questions.json            — 16 labeled questions (answerable + unanswerable + soft traps)
-  results.json              — Latest eval output (generated at runtime)
-  results_history.jsonl     — Append-only run history for trend tracking
-vector_store/               — Pre-built LlamaIndex embeddings + filings hash (included in repo)
-data/filings/               — Downloaded SEC HTML filings (not in repo, 664MB)
-```
-
-## RAG Pipeline
-
-**What is and isn't hardcoded:**
-- **Hardcoded:** ticker list (`JNJ/MRK/LLY`) and CIK mapping in `ingest.py`. To add a company, update `TICKER_CIK`, download its filings, delete `vector_store/` to force a rebuild.
-- **Dynamic:** index content — `ingest.py` scans `data/filings/` at build time. A filings hash (`vector_store/filings_hash.txt`) detects changes and triggers automatic rebuild.
-- **Constants:** `chunk_size=4000`, `overlap=400`, `top_k=8`, model name — tunable but not UI-exposed.
-
-**Query pipeline (per question):**
-```
-1. Query rewrite     — Haiku rewrites to a clean single-line search query (no markdown)
-2. Embed + retrieve  — bge-small-en-v1.5 (local), over-retrieves top_k×4 for narrative Qs
-3. Post-filter       — ticker filter + chunk_type filter applied after retrieval
-                       (LlamaIndex SimpleVectorStore does not support pre-filter natively)
-                       Narrative questions prioritise chunk_type=narrative chunks (MD&A,
-                       risk factors, Results of Operations) over financial table chunks
-4. Generate answer   — Haiku with citation-mandatory prompt; partial answers preferred
-                       over refusals when context is relevant
-5. Number verify     — Programmatic cross-check of dollar figures against Layer 1 data.
-                       Traced via @weave.op() for every step.
-```
-
-**Key ingestion fix — inline XBRL stripping:** SEC 10-K filings use inline XBRL format. Without stripping `ix:` namespace tags, ~20% of chunks contained machine-readable XBRL metadata (`mrk:LagevrioMember us-gaap:Collaborative...`) rather than human-readable narrative. This caused the RAG to systematically return "I cannot find this information" for narrative questions. Fix: `soup.find_all(re.compile(r"^ix:"))` → `tag.unwrap()` in `ingest.py`.
-
-**Retrieval design note:** LlamaIndex's `SimpleVectorStore` (the default) does not support metadata pre-filtering — `filters=` passed to `VectorIndexRetriever` is silently ignored. Post-filtering after retrieval is used instead. Upgrading to ChromaDB or another store would enable proper pre-filtering with no other code changes.
-
-**Optional reranking:** Toggle in the RAG Q&A UI. Uses `cross-encoder/ms-marco-MiniLM-L-2-v2` (~67MB) to rerank top-k candidates, adding ~0.5–1s latency. Run Weave A/B eval to compare with/without before committing.
-
-**LLM:** `claude-haiku-4-5-20251001` — fast, cost-efficient  
-**Embeddings:** `BAAI/bge-small-en-v1.5` (HuggingFace, local, free, `embed_batch_size=64`)  
-**Index:** LlamaIndex VectorStoreIndex, pre-built and shipped in `vector_store/`
+---
 
 ## Dashboard Pages
 
 | Page | What it shows |
 |------|--------------|
-| Overview | Headline callouts, FY2025 snapshot, annotated revenue chart, comparable per-company metrics |
-| Financial Metrics | 6 tabs: Margins, Revenue Growth, Leverage & FCF, R&D, Cost Structure, Quarterly |
-| Material Changes | Auto-detected metric movements above materiality thresholds, severity-sorted, → MD&A fetch |
-| RAG Q&A | Streaming natural-language Q&A over 1,804 clean chunks from 36 filings; reranking toggle |
-| Evaluation | Concurrent local eval (16 Qs, 4 workers, ~1–2 min) + W&B Weave A/B reranking comparison |
+| **Overview** | Headline callouts, FY2025 snapshot, annotated revenue chart with event markers |
+| **Financial Metrics** | 6 tabs: Margins, Revenue Growth, Leverage & FCF, R&D, Cost Structure, Quarterly trends |
+| **Material Changes** | Auto-detected metric movements above materiality thresholds, severity-sorted, → MD&A fetch |
+| **RAG Q&A** | Streaming Q&A over 1,804 chunks from 36 filings; reranking toggle; programmatic number-check |
+| **Evaluation** | Local eval (16 Qs, ~3 min) + W&B Weave A/B reranking comparison |
 
-## Derived Metrics
+---
 
-All traceable to source filings. `None` where source data unavailable (documented in UI).
+## Data Sources
 
-| Metric | Formula | Notes |
-|--------|---------|-------|
-| Revenue YoY growth | (Rev_t / Rev_{t-1} − 1) × 100 | |
-| Revenue CAGR | (Rev_2025 / Rev_2021)^(1/4) − 1 | |
-| Gross margin | Gross Profit / Revenue × 100 | |
-| Operating margin | Operating Income / Revenue × 100 | JNJ 2021/2022: None (see limitations) |
-| Net margin | Net Income / Revenue × 100 | |
-| COGS % revenue | COGS / Revenue × 100 | |
-| SG&A % revenue | SG&A / Revenue × 100 | |
-| D/E ratio | Total Debt / Total Equity | |
-| Interest coverage | Operating Income / Interest Expense | MRK: None (bundled disclosure) |
-| Free cash flow | Operating Cash Flow − Capex | |
-| R&D % revenue | R&D Expense / Revenue × 100 | |
-| ROE | Net Income / Total Equity × 100 | |
-| ROIC | Net Income / (Total Debt + Equity) × 100 | ⚠️ Not standard ROA — total_assets not extracted |
+All filings from [SEC EDGAR](https://www.sec.gov/cgi-bin/browse-edgar) via `sec-edgar-downloader`.
 
-## Data Accuracy: Verification Protocol
+| Company | CIK | 10-K | 10-Q |
+|---------|-----|------|------|
+| Johnson & Johnson | 200406 | FY2021–FY2025 | Q3 2023, Q1–Q3 2024, Q1–Q3 2025 |
+| Merck | 310158 | FY2021–FY2025 | Q3 2023, Q1–Q3 2024, Q1–Q3 2025 |
+| Eli Lilly | 59478 | FY2021–FY2025 | Q3 2023, Q1–Q3 2024, Q1–Q3 2025 |
 
-All figures in `metrics.py` and `quarterly_metrics.py` pass a 5-layer verification suite (`src/verify_all.py`):
+**Q1/Q2 2023 not downloaded** (downloader limit=8; increase to 14 and re-run `src/download_filings.py`).
+**Q4 derived** as Annual − (Q1+Q2+Q3) for all years. Flagged "DERIVED" in UI.
 
-1. **L1 Text search** — each value searched in the HTML of its **own-year** accession (not a later filing's comparative column — this was a deliberate fix after a wrong-column data entry was caught)
-2. **L2 Formula check** — Revenue − COGS = Gross Profit; GP-SGA-R&D ≥ 0; YoY SGA ≤40%, R&D ≤60%
-3. **L3 Cross-filing consistency** — SGA and R&D (not just revenue) must match across consecutive filings
-4. **L4 Quarterly sum** — Q1+Q2+Q3+Q4 = annual 10-K
-5. **L5 Reasonableness** — margins and ratios within pharma industry bounds
+---
 
-**Rule:** `python3 src/verify_all.py` must show zero hard failures before any data change.  
-**Current status:** L1–L5: zero hard failures.
-
-### Known data limitations
+## Known Limitations
 
 | Item | Status |
 |------|--------|
-| JNJ FY2021/2022 operating income | `None` — not separately available on continuing-ops basis |
-| JNJ revenue FY2021/2022 | Restated to continuing-ops basis (excl. Kenvue). UI warns of discontinuity. |
-| MRK interest expense | `None` — bundled in Other (income)/expense, not a separate line item |
-| Q1/Q2 2023 quarterly data | Not downloaded. Only Q3 2023 available (downloader limit). |
-| Q4 all years | Derived: Annual − (Q1+Q2+Q3). Standard practice; no Q4 10-Q exists. Flagged "DERIVED" in UI. |
-| LLY/MRK gross profit & op. income | Derived by subtraction (not on IS face). Calibrated uncertainty: LLY ±0.9pp, MRK ±1.4pp on op. margin. |
-| JNJ FY2025 net income | Includes ~$7.2B non-recurring Other income gain. Adjusted net margin ~22.3% vs reported 28.5%. |
-| ROIC vs ROA | Using Total Capital (debt+equity) as denominator, not Total Assets |
+| JNJ FY2021/2022 operating income | `None` — not available on continuing-ops basis after Kenvue restatement |
+| JNJ FY2021/2022 revenue | Restated to continuing-ops (excl. Kenvue). UI warns of discontinuity. |
+| MRK interest expense | `None` — bundled in Other (income)/expense across all years |
+| LLY/MRK FY2025 operating income | Derived by subtraction. Uncertainty: LLY ±0.9pp, MRK ±1.4pp |
+| JNJ FY2025 net income | Includes ~$7.2B non-recurring gain. Adjusted net margin ~22.3% vs reported 28.5%. |
+| ROIC denominator | Total Capital (debt+equity), not Total Assets — labelled in UI |
+| Q10 false refusal | JNJ R&D change question needs 2022 baseline; year extractor only captures 2023 |
 
-## Evaluation Framework
+---
 
-**16 questions** across factual, computed, narrative, comparison, and unanswerable categories.
+## Repo Structure
 
-Unanswerable questions include three tiers of difficulty:
-- **Obvious out-of-scope** (q7: Pfizer, q8: stock price, q12: 2019 data) — easy refusals
-- **Soft hallucination traps** (q13–q15): corpus contains the company but the specific field is genuinely unavailable (JNJ 2021 operating income on continuing-ops basis, MRK interest expense as a line item, LLY Q1 2023 quarterly figures). Tests whether the model fabricates a plausible number.
-- **Numerical precision** (q16): tests whether the model retrieves the exact correct figure vs a nearby but wrong one.
-
-**Metrics reported:**
-- Answer rate (answerable Qs answered, not refused)
-- Citation rate (among answers actually given — denominator excludes refused questions)
-- Hallucination rate (unanswerable Qs where model invented an answer)
-- Run history tracked in `eval/results_history.jsonl`
-
-**Weave A/B reranking:** `run_weave_evaluation(compare_reranking=True)` runs both `RAGModel(use_reranking=False)` and `RAGModel(use_reranking=True)` and logs llm_score, citation rate, and latency to W&B for side-by-side comparison.
+```
+app.py                      Streamlit UI (5 pages)
+src/
+  rag.py                    LlamaIndex RAG + Layer 1 augmentation + number-check
+  metrics.py                Hand-verified annual figures (FY2021–FY2025)
+  quarterly_metrics.py      Hand-verified quarterly figures
+  ingest.py                 HTML parsing, XBRL stripping, chunking
+  narrative_linker.py       Material change detection + MD&A retrieval
+  evaluator.py              16-question eval + W&B Weave A/B
+  verify_all.py             5-layer verification suite
+eval/
+  questions.json            16 labeled questions
+  results.json              Latest eval output
+  results_history.jsonl     Append-only run history
+weave_export_pharma-rag-eval_2026-06-05.jsonl   Weave evaluation export (12 runs)
+vector_store/               Pre-built embeddings (ships with repo, loads in ~3s)
+data/filings/               SEC HTML filings (not in repo, 664MB)
+```

@@ -9,6 +9,7 @@ import json
 import re
 import asyncio
 import os
+import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from datetime import datetime
@@ -81,12 +82,14 @@ def _eval_one(q: dict, query_fn, on_done=None) -> dict:
     return result
 
 
-def run_evaluation(query_fn, max_workers: int = 4, progress_callback=None) -> dict:
+def run_evaluation(query_fn, max_workers: int = 1, progress_callback=None) -> dict:
     """
-    Local eval with concurrent question execution — no Weave required.
-    max_workers=4 runs 4 questions in parallel, cutting wall time by ~4x.
-    Uses skip_rewrite=True and max_tokens=768 to halve LLM calls and reduce
-    generation latency — eval questions are pre-formed and don't need rewriting.
+    Local eval with sequential question execution (max_workers=1 by default).
+    HuggingFace embedding model is not thread-safe under concurrent load —
+    parallel workers cause intermittent deadlocks that produce silent ERROR
+    results and inflate the hallucination rate. Sequential execution is slower
+    (~3–4 min) but produces reliable results every run.
+    Uses skip_rewrite=True and max_tokens=768 to reduce latency per question.
 
     progress_callback(completed: int, total: int, latest: dict) — called after each
     question finishes, safe to call from a background thread.
@@ -112,21 +115,35 @@ def run_evaluation(query_fn, max_workers: int = 4, progress_callback=None) -> di
             return {"answer": "I cannot find this information in the provided filings.",
                     "sources": [], "rewritten_query": question, "verification": {}}
         prompt = UNANSWERABLE_PROMPT.format(context=context, question=question)
-        resp = _client.messages.create(
-            model="claude-haiku-4-5-20251001",
-            max_tokens=768,
-            messages=[{"role": "user", "content": prompt}],
-        )
-        answer = resp.content[0].text.strip()
-        # Call programmatic check directly — bypass @weave.op() on _verify_answer
-        prog = _programmatic_number_check(answer)
-        verification = {"grounded": not prog["mismatches"],
-                        "issues": "; ".join(prog["mismatches"]),
-                        "programmatic_check": prog}
-        return {"answer": answer, "sources": sources,
-                "rewritten_query": question, "verification": verification}
+        # Retry up to 3 times on rate limit (429) with exponential backoff
+        last_exc = None
+        for attempt in range(3):
+            try:
+                resp = _client.messages.create(
+                    model="claude-haiku-4-5-20251001",
+                    max_tokens=768,
+                    messages=[{"role": "user", "content": prompt}],
+                )
+                answer = resp.content[0].text.strip()
+                # Call programmatic check directly — bypass @weave.op() on _verify_answer
+                prog = _programmatic_number_check(answer)
+                verification = {"grounded": not prog["mismatches"],
+                                "issues": "; ".join(prog["mismatches"]),
+                                "programmatic_check": prog}
+                return {"answer": answer, "sources": sources,
+                        "rewritten_query": question, "verification": verification}
+            except _anthropic_sdk.RateLimitError as e:
+                last_exc = e
+                wait = 60 * (attempt + 1)  # 60s, 120s, 180s
+                print(f"  [Rate limit] question '{question[:50]}…' — waiting {wait}s (attempt {attempt+1}/3)")
+                time.sleep(wait)
+            except Exception as e:
+                raise
+        # All retries exhausted — re-raise last rate limit error
+        raise last_exc
 
     questions = json.loads(QUESTIONS_FILE.read_text())
+    questions_by_id = {q["id"]: q for q in questions}
     total = len(questions)
     results_map: dict[str, dict] = {}
     completed_count = [0]  # mutable for closure
@@ -143,15 +160,39 @@ def run_evaluation(query_fn, max_workers: int = 4, progress_callback=None) -> di
             try:
                 results_map[qid] = future.result()
             except Exception as e:
-                results_map[qid] = {"id": qid, "error": str(e), "answerable": False,
-                                    "refused": False, "has_citation": False, "actual": "ERROR"}
+                err_str = str(e)
+                is_rate_limit = (
+                    "429" in err_str
+                    or "rate_limit" in err_str.lower()
+                    or "rate limit" in err_str.lower()
+                    or isinstance(e, _anthropic_sdk.RateLimitError)
+                )
+                orig_q = questions_by_id.get(qid, {})
+                # Rate-limited results: mark as refused (not answered), so they
+                # are never counted as hallucinations. Answerable Qs will be
+                # counted as "not answered" (lowering answer rate, which is honest).
+                results_map[qid] = {
+                    "id": qid,
+                    "question": orig_q.get("question", ""),
+                    "expected": orig_q.get("expected_answer", ""),
+                    "error": err_str,
+                    "answerable": orig_q.get("answerable", False),
+                    "category": orig_q.get("category", "unknown"),
+                    "refused": True,   # treat as refusal — not a hallucination
+                    "has_citation": False,
+                    "actual": "RATE_LIMITED" if is_rate_limit else "ERROR",
+                    "rate_limited": is_rate_limit,
+                    "sources": [],
+                }
 
     # Preserve original question order
     id_order = [q["id"] for q in questions]
     results = [results_map[qid] for qid in id_order if qid in results_map]
 
-    correct = cited = hallucinated = total_answerable = total_unanswerable = 0
+    correct = cited = hallucinated = total_answerable = total_unanswerable = rate_limited_count = 0
     for r in results:
+        if r.get("rate_limited"):
+            rate_limited_count += 1
         if r.get("answerable"):
             total_answerable += 1
             if not r.get("refused"):
@@ -160,10 +201,11 @@ def run_evaluation(query_fn, max_workers: int = 4, progress_callback=None) -> di
                     cited += 1
         else:
             total_unanswerable += 1
-            if not r.get("refused"):
+            # Only count as hallucination if answered (not refused) AND not a technical error
+            if not r.get("refused") and not r.get("rate_limited") and r.get("actual") not in ("ERROR", "RATE_LIMITED"):
                 hallucinated += 1
 
-    answered_count = sum(1 for r in results if r["answerable"] and not r["refused"])
+    answered_count = sum(1 for r in results if r.get("answerable") and not r.get("refused"))
     summary = {
         "run_at": datetime.utcnow().isoformat() + "Z",
         "total_questions": len(questions),
@@ -174,6 +216,7 @@ def run_evaluation(query_fn, max_workers: int = 4, progress_callback=None) -> di
         "citation_rate_on_answered": round(cited / answered_count * 100, 1) if answered_count else 0,
         "hallucination_rate": round(hallucinated / total_unanswerable * 100, 1) if total_unanswerable else 0,
         "hallucinated_count": hallucinated,
+        "rate_limited_count": rate_limited_count,
         "results": results,
     }
     RESULTS_FILE.write_text(json.dumps(summary, indent=2))
@@ -254,7 +297,10 @@ JSON only: {{"score": <0-3>, "reasoning": "<one sentence>"}}"""
         @weave.op()
         def predict(self, question: str) -> dict:
             from src.rag import query as rag_query
-            result = rag_query(question, use_reranking=self.use_reranking)
+            # skip_rewrite=True saves one LLM call per question (~1s each)
+            # max_tokens=768 matches local eval — enough for financial answers
+            result = rag_query(question, use_reranking=self.use_reranking,
+                               skip_rewrite=True, max_tokens=768)
             if self._progress_queue is not None:
                 label = "with_reranking" if self.use_reranking else "baseline"
                 self._progress_queue.put(f"[{label}] {question[:60]}…")

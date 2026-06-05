@@ -195,12 +195,30 @@ elif page == "Financial Metrics":
                       labels={"ticker": "Company", metric: "Margin (%)"},
                       markers=True, height=420)
         fig.update_xaxes(tickmode="linear", tick0=2021, dtick=1)
+
+        # Annotate the JNJ FY2021/2022 operating margin data gap on the chart
+        if metric == "operating_margin_pct":
+            fig.add_annotation(
+                x=2021, y=2,
+                text="JNJ FY2021–2022<br>op. income N/A<br>(Kenvue restatement)",
+                showarrow=True,
+                arrowhead=2,
+                arrowcolor=COLORS["JNJ"],
+                font=dict(size=10, color=COLORS["JNJ"]),
+                bgcolor="rgba(255,255,255,0.8)",
+                bordercolor=COLORS["JNJ"],
+                borderwidth=1,
+                ax=50, ay=-40,
+            )
+
         st.plotly_chart(fig, width="stretch")
         st.caption(
             "Formula: Gross Margin = Gross Profit / Revenue × 100. Operating Margin = Operating Income / Revenue × 100.  \n"
-            "† MRK and LLY derived by subtraction — not explicit IS subtotals. "
+            "† MRK and LLY FY2025 derived by subtraction — not explicit IS subtotals. "
             "Calibrated uncertainty: MRK ±1.4pp (restructuring reclassification risk); "
             "LLY ±0.9pp (Other-net $571M in FY2025 excluded from op. income).  \n"
+            "‡ JNJ FY2021/2022 operating income not available on continuing-ops basis after Kenvue spin-off restatement — "
+            "FY2023 10-K 3-year comparative statement does not include an operating income subtotal for those years.  \n"
             "※ JNJ FY2025 net margin includes ~$7.2B non-recurring Other income; "
             "adjusted net margin ex-gain ≈ **14.5%** vs reported 28.5%."
         )
@@ -634,7 +652,14 @@ elif page == "Evaluation":
                 import wandb, queue as _wq, threading as _wt, time as _wt2
                 from src.evaluator import run_weave_evaluation
                 get_rag_index()
+                # Resolve entity: prefer env var, else ask wandb API after login
                 entity = os.environ.get("WANDB_ENTITY", "")
+                if not entity:
+                    try:
+                        import wandb as _wandb_api
+                        entity = _wandb_api.Api().default_entity or ""
+                    except Exception:
+                        entity = ""
 
                 with open(os.path.join(os.path.dirname(__file__), "eval", "questions.json")) as _f:
                     _n_qs = len(json.load(_f))
@@ -674,10 +699,15 @@ elif page == "Evaluation":
                 else:
                     weave_prog.progress(1.0, text="Done!")
                     weave_status.empty()
-                    project_url = f"https://wandb.ai/{entity}/{wandb_project}/weave" if entity else "https://wandb.ai/home"
+                    if entity:
+                        project_url = f"https://wandb.ai/{entity}/{wandb_project}/weave/evaluations"
+                    else:
+                        project_url = f"https://wandb.ai/home"
                     st.success("✅ Weave evaluation complete!")
                     st.markdown(f"**[Open results in W&B Weave →]({project_url})**")
-                    st.info("If the link shows Quickstart, navigate to: Projects → CIAIasses → W&B Weave", icon="ℹ️")
+                    if not entity:
+                        st.warning("Could not resolve W&B entity — set `WANDB_ENTITY=your-username` in .env for a direct link.", icon="⚠️")
+                    st.info("In Weave: go to **Evaluations** tab (not Traces) to see llm_score comparison.", icon="ℹ️")
                     if compare_reranking:
                         st.info("Compare `baseline` vs `with_reranking` runs in Weave — look at llm_score distribution to decide if reranking is worth the latency.", icon="📊")
             except Exception as e:

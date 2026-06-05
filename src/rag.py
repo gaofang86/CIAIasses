@@ -100,6 +100,7 @@ Rules:
 4. If you detect conflicting figures across filings, surface the conflict explicitly rather than silently choosing one.
 5. Be concise and direct. Lead with the answer, not caveats.
 6. If the question asks about something genuinely outside the corpus (different company, future data, stock prices), refuse clearly.
+7. LAYER 1 VERIFIED DATA blocks (if present) contain hand-verified figures — treat them as AUTHORITATIVE GROUND TRUTH. If any other filing excerpt conflicts with Layer 1, ALWAYS use the Layer 1 figure and note the conflict. Do not substitute figures from other filing years or as-reported columns.
 
 Context:
 {context}
@@ -107,6 +108,110 @@ Context:
 Question: {question}
 
 Answer:"""
+
+
+def _build_layer1_context(question: str, tickers: list, years: list) -> str:
+    """
+    Layer 1 augmentation: inject verified structured data directly into RAG context.
+    This bypasses embedding retrieval weakness for factual/computed questions.
+    Covers: specific company/year queries AND cross-company comparison queries.
+    """
+    from src.metrics import RAW_DATA
+
+    FIELD_LABELS = {
+        "revenue": "Total Revenue",
+        "gross_profit": "Gross Profit",
+        "operating_income": "Operating Income",
+        "net_income": "Net Income",
+        "r_and_d": "R&D Expense",
+        "sga": "SG&A / Marketing Expense",
+        "interest_expense": "Interest Expense",
+        "total_debt": "Total Debt",
+        "total_equity": "Total Shareholders' Equity",
+        "cfo": "Cash Flow from Operations (CFO)",
+        "capex": "Capital Expenditures (Capex)",
+    }
+
+    # Determine which tickers to include:
+    # - If specific tickers extracted → use those
+    # - If no tickers but years present → include all (comparison question)
+    target_tickers = tickers if tickers else (list(RAW_DATA.keys()) if years else [])
+
+    # Detect CAGR / multi-year range: "from 2021 to 2024", "2021-2024", "2021 through 2024",
+    # "fiscal year 2021 to fiscal year 2024", etc. Allow up to 40 chars between years.
+    import re as _re
+    range_match = _re.search(r'\b(202[1-5])\b.{1,40}\b(202[1-5])\b', question)
+    if range_match:
+        y1, y2 = int(range_match.group(1)), int(range_match.group(2))
+        year_ints = sorted({y1, y2})
+    else:
+        year_ints = [int(y) for y in years] if years else []
+
+    if not target_tickers or not year_ints:
+        return ""
+
+    parts = []
+    for ticker in target_tickers:
+        if ticker not in RAW_DATA:
+            continue
+        for yr in year_ints:
+            if yr not in RAW_DATA[ticker]:
+                continue
+            d = RAW_DATA[ticker][yr]
+            fcf = d["cfo"] - d["capex"]
+            gross_margin = round(d["gross_profit"] / d["revenue"] * 100, 2) if d["revenue"] else None
+            op_margin = round(d["operating_income"] / d["revenue"] * 100, 2) if d.get("operating_income") and d["revenue"] else None
+            net_margin = round(d["net_income"] / d["revenue"] * 100, 2) if d["revenue"] else None
+            de_ratio = round(d["total_debt"] / d["total_equity"], 2) if d.get("total_equity") else None
+
+            # JNJ FY2021/2022: add explicit restatement warning to prevent model from
+            # preferring as-reported figures (incl. Kenvue) from later comparative columns.
+            jnj_restatement_note = (
+                "\n  ⚠️  RESTATEMENT NOTE: JNJ FY2021/2022 figures are on CONTINUING-OPERATIONS basis"
+                " (Kenvue excluded). As-reported figures from FY2024/2025 10-K comparative columns"
+                " are HIGHER and WRONG for comparability — do not use them."
+                if ticker == "JNJ" and yr in (2021, 2022) else ""
+            )
+            lines = [f"[LAYER 1 VERIFIED DATA — {ticker} FY{yr}]{jnj_restatement_note}"]
+            for field, label in FIELD_LABELS.items():
+                val = d.get(field)
+                if val is not None:
+                    lines.append(f"  {label}: ${val:,}M")
+                else:
+                    # Explicitly mark unavailable fields so the model doesn't hallucinate them
+                    lines.append(f"  {label}: NOT AVAILABLE in verified data — do not estimate")
+            lines.append(f"  Free Cash Flow (CFO - Capex): ${d['cfo']:,}M - ${d['capex']:,}M = ${fcf:,}M")
+            if gross_margin is not None:
+                lines.append(f"  Gross Margin: {gross_margin}% (${d['gross_profit']:,}M / ${d['revenue']:,}M)")
+            if op_margin is not None:
+                lines.append(f"  Operating Margin: {op_margin}% (${d['operating_income']:,}M / ${d['revenue']:,}M)")
+            if net_margin is not None:
+                lines.append(f"  Net Margin: {net_margin}%")
+            if de_ratio is not None:
+                lines.append(f"  Debt-to-Equity Ratio: {de_ratio}x (${d['total_debt']:,}M debt / ${d['total_equity']:,}M equity)")
+            lines.append(f"  Source: {d['source']}")
+            parts.append("\n".join(lines))
+
+    # If multi-year, also compute CAGR for each ticker
+    if len(year_ints) == 2:
+        y0, yn = year_ints[0], year_ints[1]
+        n = yn - y0
+        cagr_lines = [f"[LAYER 1 VERIFIED — Revenue CAGR FY{y0}→FY{yn}]"]
+        for ticker in target_tickers:
+            if ticker not in RAW_DATA:
+                continue
+            d0 = RAW_DATA[ticker].get(y0)
+            dn = RAW_DATA[ticker].get(yn)
+            if d0 and dn and d0["revenue"] and dn["revenue"]:
+                cagr = ((dn["revenue"] / d0["revenue"]) ** (1 / n) - 1) * 100
+                cagr_lines.append(
+                    f"  {ticker}: {cagr:.1f}% CAGR "
+                    f"(${d0['revenue']:,}M in {y0} → ${dn['revenue']:,}M in {yn}, {n} years)"
+                )
+        if len(cagr_lines) > 1:
+            parts.append("\n".join(cagr_lines))
+
+    return "\n\n".join(parts)
 
 
 @weave.op()
@@ -129,53 +234,120 @@ Rewritten query:"""
     return rewritten if len(rewritten) > 10 else question
 
 
-def _programmatic_number_check(answer: str) -> dict:
+def _build_derived_lookup() -> dict:
     """
-    Plan C: extract numbers from answer and cross-check against Layer 1 structured data.
-    Catches hallucinated figures that look plausible but are wrong.
-    Returns: {checked: bool, mismatches: list[str], verified_numbers: list[str]}
+    Build lookup for BOTH raw RAW_DATA fields AND derived metrics
+    (FCF, gross_margin, op_margin, net_margin, D/E ratio).
+    Returns two dicts:
+      dollar_lookup: int(millions) -> label
+      pct_lookup:    round(pct, 1) -> label   (e.g. 73.6 -> "MRK 2022 gross_margin")
     """
     from src.metrics import RAW_DATA
+
+    dollar_lookup: dict[int, str] = {}
+    pct_lookup: dict[float, str] = {}
+
+    for ticker, years in RAW_DATA.items():
+        for year, d in years.items():
+            tag = f"{ticker} {year}"
+            # Raw dollar fields
+            for field, val in d.items():
+                if isinstance(val, (int, float)) and val is not None and field != "source":
+                    dollar_lookup[int(val)] = f"{tag} {field}"
+
+            rev = d.get("revenue")
+            gp  = d.get("gross_profit")
+            oi  = d.get("operating_income")
+            ni  = d.get("net_income")
+            cfo = d.get("cfo")
+            cap = d.get("capex")
+            dbt = d.get("total_debt")
+            eq  = d.get("total_equity")
+
+            # Derived dollar: FCF
+            if cfo is not None and cap is not None:
+                fcf = cfo - cap
+                dollar_lookup[int(fcf)] = f"{tag} free_cash_flow"
+
+            # Derived percentages (stored at 1 decimal precision)
+            if rev:
+                if gp  is not None: pct_lookup[round(gp  / rev * 100, 1)] = f"{tag} gross_margin"
+                if oi  is not None: pct_lookup[round(oi  / rev * 100, 1)] = f"{tag} op_margin"
+                if ni  is not None: pct_lookup[round(ni  / rev * 100, 1)] = f"{tag} net_margin"
+            if eq and eq > 0 and dbt is not None:
+                pct_lookup[round(dbt / eq, 1)] = f"{tag} de_ratio"   # stored as x.x for ratio check
+
+    return dollar_lookup, pct_lookup
+
+
+def _programmatic_number_check(answer: str) -> dict:
+    """
+    Cross-check dollar amounts AND percentages in the answer against Layer 1 data.
+    Covers raw fields + derived metrics (FCF, margins, D/E ratio).
+    Returns: {checked: bool, mismatches: list[str], verified_numbers: list[str]}
+    """
     import re as _re
 
-    # Extract dollar amounts like $34,124M or $34,124 million or 34,124M
-    number_pattern = _re.compile(r'\$?([\d,]+(?:\.\d+)?)\s*(?:M|B|million|billion)', _re.IGNORECASE)
-    matches = number_pattern.findall(answer)
-    if not matches:
+    dollar_lookup, pct_lookup = _build_derived_lookup()
+
+    # Dollar amounts: $34,124M / $34.1 billion / 34,124 million
+    dollar_pattern = _re.compile(r'\$?([\d,]+(?:\.\d+)?)\s*(?:M|B|million|billion)', _re.IGNORECASE)
+    # Percentages: 73.6% or 73.61%
+    pct_pattern = _re.compile(r'\b([\d]+\.[\d]{1,2})%')
+    # Ratios like 2.81x
+    ratio_pattern = _re.compile(r'\b([\d]+\.[\d]{1,2})x\b')
+
+    dollar_matches = dollar_pattern.findall(answer)
+    pct_matches    = pct_pattern.findall(answer)
+    ratio_matches  = ratio_pattern.findall(answer)
+
+    if not dollar_matches and not pct_matches and not ratio_matches:
         return {"checked": False, "mismatches": [], "verified_numbers": []}
 
-    # Build flat lookup: value_in_millions -> (ticker, year, field)
-    lookup = {}
-    for ticker, years in RAW_DATA.items():
-        for year, fields in years.items():
-            for field, val in fields.items():
-                if isinstance(val, (int, float)) and val is not None:
-                    lookup[int(val)] = (ticker, year, field)
-
     mismatches = []
-    verified = []
-    for raw in matches:
+    verified   = []
+
+    # --- Dollar check ---
+    for raw in dollar_matches:
         num_str = raw.replace(",", "")
         try:
             num = float(num_str)
         except ValueError:
             continue
-        # Check if number appears in answer as billions (convert to millions)
-        num_m = int(num)
+        num_m     = int(num)
         num_b_as_m = int(num * 1000)
 
-        if num_m in lookup:
-            t, y, f = lookup[num_m]
-            verified.append(f"{num_m}M verified as {t} {y} {f}")
-        elif num_b_as_m in lookup:
-            t, y, f = lookup[num_b_as_m]
-            verified.append(f"{num_b_as_m}M verified as {t} {y} {f}")
-        # Only flag as mismatch if number is large enough to be a financial figure,
-        # not a year (2000-2030), and not in our verified data.
+        if num_m in dollar_lookup:
+            verified.append(f"${num_m}M → {dollar_lookup[num_m]}")
+        elif num_b_as_m in dollar_lookup:
+            verified.append(f"${num_b_as_m}M → {dollar_lookup[num_b_as_m]}")
         elif num_m > 1000 and not (2000 <= num_m <= 2030):
-            mismatches.append(
-                f"{num_m}M not found in Layer 1 verified data — check source filing"
-            )
+            mismatches.append(f"${num_m}M not found in Layer 1 verified data")
+
+    # --- Percentage check (margins) ---
+    for raw in pct_matches:
+        try:
+            pct = round(float(raw), 1)
+        except ValueError:
+            continue
+        # Allow ±0.1pp tolerance for rounding differences
+        candidates = [pct, round(pct + 0.1, 1), round(pct - 0.1, 1)]
+        if any(c in pct_lookup for c in candidates):
+            match_key = next(c for c in candidates if c in pct_lookup)
+            verified.append(f"{pct}% → {pct_lookup[match_key]}")
+        # Don't flag unknown percentages — too many valid derived values not in lookup
+        # (e.g. CAGR, YoY growth). Only flag obvious outliers if needed.
+
+    # --- Ratio check (D/E) ---
+    for raw in ratio_matches:
+        try:
+            ratio = round(float(raw), 1)
+        except ValueError:
+            continue
+        candidates = [ratio, round(ratio + 0.1, 1), round(ratio - 0.1, 1)]
+        if any(c in pct_lookup for c in candidates):
+            match_key = next(c for c in candidates if c in pct_lookup)
+            verified.append(f"{ratio}x → {pct_lookup[match_key]}")
 
     return {
         "checked": True,
@@ -306,6 +478,17 @@ def _prepare_query(question: str, top_k: int = 8, use_reranking: bool = False,
         context_parts.append(f"[{src}]\n{node.text}")
 
     context = "\n\n---\n\n".join(context_parts)
+
+    # Layer 1 augmentation: prepend verified structured data for specific company/year queries.
+    # This fixes retrieval failures where embedding similarity misses the right chunk.
+    # When Layer 1 is injected, trim RAG context to avoid ballooning total prompt size:
+    # Layer 1 already contains the ground-truth numbers, so extra RAG chunks add noise.
+    layer1_ctx = _build_layer1_context(question, filters_info["tickers"], filters_info["years"])
+    if layer1_ctx:
+        # Keep only top-4 RAG chunks when Layer 1 is present (vs full retrieval_k)
+        trimmed_parts = context_parts[:4]
+        context = layer1_ctx + "\n\n---\n\n" + "\n\n---\n\n".join(trimmed_parts)
+
     return rewritten, sources[:5], context, nodes
 
 
