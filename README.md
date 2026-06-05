@@ -156,3 +156,46 @@ weave_export_pharma-rag-eval_2026-06-05.jsonl   Weave evaluation export (12 runs
 vector_store/               Pre-built embeddings (ships with repo, loads in ~3s)
 data/filings/               SEC HTML filings (not in repo, 664MB)
 ```
+
+---
+
+## Challenges
+
+**1. Financial filings are adversarial for RAG.**
+SEC HTML filings embed thousands of inline XBRL tags (`ix:nonNumeric`, `ix:fraction`) alongside human text. Without stripping, ~20% of chunks were machine-readable metadata. `bge-small-en-v1.5` also has weak embedding similarity for structured financial queries — "What was JNJ's FCF in 2022?" does not reliably surface the cash flow statement chunk. Both required custom fixes rather than off-the-shelf RAG.
+
+**2. The same number can be right or wrong depending on which column you read.**
+LLY FY2024 SGA was entered as $11,094M — a real number in a real filing, just in the wrong year's column of the FY2025 comparative table. Standard text-search verification passed. Only own-year accession enforcement caught it. Financial data entry errors are silent and plausible by default.
+
+**3. Restatements break naive year-over-year comparisons.**
+JNJ spun off Kenvue in 2023. FY2022 as-reported revenue ($94.9B) vs continuing-ops ($80.0B) differs by $15B. Using the wrong basis makes FY2022→FY2023 look like a −10% decline; on a like-for-like basis it was +6.5%. The system must choose a basis, apply it consistently, and surface the discontinuity — not hide it.
+
+**4. LlamaIndex SimpleVectorStore silently ignores metadata filters.**
+`filters=` passed to `VectorIndexRetriever` is accepted without error but has no effect on retrieval. This took time to diagnose. The workaround (over-retrieve then post-filter in Python) works but is less efficient than a proper pre-filter store.
+
+**5. Evaluation framework bugs inflated hallucination rate before fixes.**
+Threading race conditions, Weave decorator leakage, and HuggingFace tokenizer deadlocks each produced ERROR results that were mis-classified as hallucinations, reporting 40%+ hallucination rate in affected runs. The real rate was 0%. Reliable evaluation required sequential execution and raw SDK calls.
+
+---
+
+## Future Improvements
+
+**Accuracy**
+- **Segment-level extraction**: Keytruda revenue concentration for MRK and GLP-1 share for LLY are discussed in narrative but not charted. Requires additional verified extraction from product revenue tables.
+- **Q1/Q2 2023 quarterly data**: Only Q3 2023 available. Re-run downloader with `limit=14` to fill the gap.
+- **ROIC with total assets**: Current ROIC uses Debt+Equity as denominator (not total assets). Extracting total assets would enable standard ROA/ROIC comparison.
+
+**RAG Quality**
+- **BM25 hybrid search**: Keyword matching would improve precision for specific entity/number queries where vector similarity underperforms (ticker names, exact dollar amounts).
+- **ChromaDB migration**: Enables proper metadata pre-filtering at retrieval time. Currently post-filtering after over-retrieval. One-file change to `rag.py`.
+- **Prior-year context injection for comparative questions**: q10 (JNJ R&D change after Kenvue) fails because year extraction captures only 2023, not the 2022 baseline. Injecting year−1 data for questions containing "change / increase / after / growth" keywords would fix this.
+- **8-K earnings releases**: Including quarterly earnings press releases would enrich the RAG corpus with more timely management commentary.
+
+**Evaluation**
+- **Automatic answer correctness scoring**: Current eval detects refusal and citation but relies on LLM-as-judge for correctness. A programmatic answer extractor (regex on expected numbers) would give a deterministic correctness signal.
+- **Query embedding cache**: The same 16 eval questions are re-embedded from scratch every run. Caching query vectors would cut eval time by ~30% at zero cost.
+- **Reranking off by default**: A/B Weave eval showed reranking produces identical llm_score (2.5) with +30s latency. Default should be off; current UI default is on.
+
+**Infrastructure**
+- **Voyage Finance embedding**: Replacing `bge-small-en-v1.5` with `voyage-finance-02` (trained on financial text) would likely improve retrieval precision for structured financial queries — the core remaining weakness. Cost: ~$0.18/1M tokens.
+- **Streaming eval progress**: Local eval streams results to the UI via `queue.Queue`. Weave eval progress is estimated from a fixed count. True streaming would require Weave to expose a per-prediction callback.
