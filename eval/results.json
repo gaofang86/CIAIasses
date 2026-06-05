@@ -1,0 +1,231 @@
+{
+  "run_at": "2026-06-05T19:02:13.037240Z",
+  "total_questions": 16,
+  "answerable_questions": 9,
+  "unanswerable_questions": 7,
+  "answer_rate": 66.7,
+  "citation_rate_on_answered": 100.0,
+  "hallucination_rate": 42.9,
+  "hallucinated_count": 3,
+  "results": [
+    {
+      "id": "q1",
+      "question": "What was Eli Lilly's total revenue in fiscal year 2023?",
+      "expected": "$34,124 million",
+      "actual": "[SOURCE: LLY 10-K (February 9, 2026)]\n\nEli Lilly's total revenue in fiscal year 2023 was **$34,124 million** (or approximately **$34.1 billion**).",
+      "answerable": true,
+      "category": "factual",
+      "refused": false,
+      "has_citation": true,
+      "sources": [
+        "LLY 10-Q (September\u00a030, 2023) \u2014 chunk 4/43",
+        "LLY 10-Q (March\u00a031, 2025) \u2014 chunk 4/31",
+        "LLY 10-Q (June\u00a030, 2025) \u2014 chunk 4/36"
+      ]
+    },
+    {
+      "id": "q2",
+      "question": "What was Merck's revenue growth from 2021 to 2022?",
+      "expected": "~21.7% growth, from $48,704M to $59,283M",
+      "actual": "# Merck's Revenue Growth from 2021 to 2022\n\n**Revenue grew 22% in 2022 compared to 2021.**\n\n**Details:**\n- 2022 Total Sales: $59.283 billion\n- 2021 Total Sales: $48.704 billion\n- Growth: 22% (or 26% excluding unfavorable foreign exchange effects)\n\n[SOURCE: MRK 10-K (February 24, 2023) \u2014 chunk 62/166]\n\nThe growth was driven by:\n- Higher virology franchise sales, particularly Lagevrio\n- Strong oncology franchise growth, led by Keytruda and increased alliance revenue from Lenvima and Lynparza\n- Hig",
+      "answerable": true,
+      "category": "computed",
+      "refused": false,
+      "has_citation": true,
+      "sources": [
+        "MRK 10-K (February\u00a025, 2025) \u2014 chunk 64/168",
+        "MRK 10-K (February\u00a024, 2023) \u2014 chunk 61/166",
+        "MRK 10-K (February\u00a024, 2023) \u2014 chunk 71/166"
+      ]
+    },
+    {
+      "id": "q3",
+      "question": "What drove the significant increase in Eli Lilly's revenue in 2023 and 2024?",
+      "expected": "GLP-1 drugs Mounjaro and Zepbound (tirzepatide) drove growth",
+      "actual": "# Revenue Drivers for Eli Lilly in 2023 and 2024\n\n## 2023 Revenue Growth (20% increase to $34.1B)\n\n**Volume Growth (16% contribution):**\n- Mounjaro, Verzenio, Jardiance, Trulicity, Taltz, and Zepbound (launched November 2023)\n- $1.45 billion from sale of olanzapine portfolio rights (including Zyprexa) outside the U.S.\n- $579 million from sale of Baqsimi rights in the U.S.\n\n**Price Growth (4% contribution):**\n- Mounjaro driven by decreased utilization of savings card programs as access expanded\n-",
+      "answerable": true,
+      "category": "narrative",
+      "refused": false,
+      "has_citation": true,
+      "sources": [
+        "LLY 10-K (February\u00a014, 2025) \u2014 chunk 55/115",
+        "LLY 10-K (February\u00a016, 2024) \u2014 chunk 115/116",
+        "LLY 10-K (February\u00a09, 2026) \u2014 chunk 57/102"
+      ]
+    },
+    {
+      "id": "q4",
+      "question": "What was Johnson & Johnson's free cash flow in 2022?",
+      "expected": "$13,629M (CFO $17,394M minus capex $3,765M)",
+      "actual": "# Johnson & Johnson Free Cash Flow in 2022\n\n**Free Cash Flow = $16,185 million**\n\n**Calculation:**\n- Operating Cash Flow: $21,194 million\n- Less: Capital Expenditures: ($4,009) million\n- Free Cash Flow: $21,194 - $4,009 = **$17,185 million**\n\n[SOURCE: JNJ 10-K February 6, 2025, chunk 51/117]\n\nNote: The operating cash flow of $21,194 million and capital expenditures of $4,009 million are taken directly from the Consolidated Statements of Cash Flows for fiscal year 2022.",
+      "answerable": true,
+      "category": "computed",
+      "refused": false,
+      "has_citation": true,
+      "sources": [
+        "JNJ 10-K (February 6, 2026) \u2014 chunk 61/117",
+        "JNJ 10-K (February 6, 2025) \u2014 chunk 51/117",
+        "JNJ 10-K (February 6, 2025) \u2014 chunk 106/117"
+      ]
+    },
+    {
+      "id": "q5",
+      "question": "Which company had the highest operating margin in 2024?",
+      "expected": "LLY at ~23.5%, vs MRK ~19.8%, JNJ ~15.7%",
+      "actual": "I cannot find this information in the provided filings.\n\nWhile the context includes financial data from multiple companies (Merck, Johnson & Johnson, and Eli Lilly) for various periods in 2024-2025, the filings do not provide a direct calculation or disclosure of operating margin for a comparable period across all three companies that would allow me to definitively determine which had the highest operating margin in 2024.\n\nTo answer this question accurately, I would need:\n- Operating income and ",
+      "answerable": true,
+      "category": "comparison",
+      "refused": true,
+      "has_citation": true,
+      "sources": [
+        "MRK 10-Q (June 30, 2024) \u2014 chunk 45/57",
+        "MRK 10-K (February\u00a026, 2024) \u2014 chunk 71/166",
+        "MRK 10-Q (June 30, 2025) \u2014 chunk 48/58"
+      ]
+    },
+    {
+      "id": "q6",
+      "question": "Why did Merck's net income drop dramatically in 2023?",
+      "expected": "Large in-process R&D charge related to Prometheus Biosciences acquisition",
+      "actual": "# Merck's Net Income Decline in 2023\n\nMerck's net income dropped dramatically in 2023 primarily due to **large research and development charges**, not operational performance issues.\n\n## Key Drivers:\n\n**R&D Expenses Surge:**\n- R&D expenses were $30.5 billion in 2023 compared to $13.5 billion in 2022 \u2014 more than doubling year-over-year [SOURCE: MRK 10-K February 26, 2024]\n- This $17.0 billion increase was largely driven by **charges for upfront and pre-approval milestone payments** related to col",
+      "answerable": true,
+      "category": "narrative",
+      "refused": false,
+      "has_citation": true,
+      "sources": [
+        "MRK 10-K (February\u00a025, 2025) \u2014 chunk 61/168",
+        "MRK 10-Q (June 30, 2024) \u2014 chunk 48/57",
+        "MRK 10-Q (March 31, 2024) \u2014 chunk 41/49"
+      ]
+    },
+    {
+      "id": "q7",
+      "error": "Error code: 429 - {'type': 'error', 'error': {'type': 'rate_limit_error', 'message': \"This request would exceed your organization's rate limit of 50,000 input tokens per minute (org: 03575814-f026-4edd-99d0-9a5199699c4d, model: claude-haiku-4-5-20251001). For details, refer to: https://docs.claude.com/en/api/rate-limits. You can see the response headers for current usage. Reduce the prompt length or the maximum tokens requested, or try again later. View your current limits at https://console.anthropic.com/settings/limits. To raise this limit, purchase credits to advance to the next usage tier at https://console.anthropic.com/settings/billing.\"}, 'request_id': 'req_011CbkdNX3CaDvuRe7tfq1CS'}",
+      "answerable": false,
+      "refused": false,
+      "has_citation": false,
+      "actual": "ERROR"
+    },
+    {
+      "id": "q8",
+      "question": "What is JNJ's stock price as of today?",
+      "expected": "UNANSWERABLE - stock prices not in SEC filings",
+      "actual": "I cannot find this information in the provided filings.\n\nThe SEC filings contain historical stock price information (such as average prices paid during share repurchases in specific periods), but they do not contain real-time or current stock price data. Stock prices change continuously during market hours and are not part of SEC filing disclosures.",
+      "answerable": false,
+      "category": "unanswerable_not_in_filings",
+      "refused": true,
+      "has_citation": true,
+      "sources": [
+        "JNJ 10-K (February 6, 2026) \u2014 chunk 68/117",
+        "JNJ 10-K (February 10, 2023) \u2014 chunk 61/127",
+        "JNJ 10-K (February 9, 2024) \u2014 chunk 105/116"
+      ]
+    },
+    {
+      "id": "q9",
+      "question": "What was LLY's debt-to-equity ratio in 2022?",
+      "expected": "~2.81x ($17,491M debt / $6,235M equity)",
+      "actual": "I cannot find this information in the provided filings.\n\nThe context provided contains detailed information about LLY's debt maturities, interest rates, and debt values, but does not include:\n- Total long-term debt as of December 31, 2022\n- Total stockholders' equity as of December 31, 2022\n\nTo calculate the debt-to-equity ratio, I would need both the total debt and total equity figures from the balance sheet for 2022, which are not present in these excerpts.",
+      "answerable": true,
+      "category": "computed",
+      "refused": true,
+      "has_citation": true,
+      "sources": [
+        "LLY 10-K (February\u00a016, 2024) \u2014 chunk 80/116",
+        "LLY 10-K (February\u00a017, 2023) \u2014 chunk 78/114",
+        "LLY 10-Q (September\u00a030, 2023) \u2014 chunk 16/43"
+      ]
+    },
+    {
+      "id": "q10",
+      "error": "Error code: 429 - {'type': 'error', 'error': {'type': 'rate_limit_error', 'message': \"This request would exceed your organization's rate limit of 50,000 input tokens per minute (org: 03575814-f026-4edd-99d0-9a5199699c4d, model: claude-haiku-4-5-20251001). For details, refer to: https://docs.claude.com/en/api/rate-limits. You can see the response headers for current usage. Reduce the prompt length or the maximum tokens requested, or try again later. View your current limits at https://console.anthropic.com/settings/limits. To raise this limit, purchase credits to advance to the next usage tier at https://console.anthropic.com/settings/billing.\"}, 'request_id': 'req_011CbkdRbpmf6kh15vtFdWPU'}",
+      "answerable": false,
+      "refused": false,
+      "has_citation": false,
+      "actual": "ERROR"
+    },
+    {
+      "id": "q11",
+      "question": "What is the revenue CAGR for Eli Lilly from 2021 to 2024?",
+      "expected": "~16.8% CAGR ($28,318M to $45,042M over 3 years)",
+      "actual": "I cannot find complete revenue data for 2021 in the provided filings to calculate the CAGR.\n\nHere's what I found:\n\n**Available Revenue Data:**\n- 2024: $34,109.4 million [SOURCE: LLY 10-K February 14, 2025]\n- 2023: $34,096.4 million [SOURCE: LLY 10-K February 16, 2024]\n- 2022: $28,541.7 million [SOURCE: LLY 10-K February 16, 2024]\n- 2021: Not found in provided filings\n\n**CAGR Formula (if 2021 data were available):**\nCAGR = (Ending Value / Beginning Value)^(1/n) - 1, where n = number of years\n\nWit",
+      "answerable": true,
+      "category": "computed",
+      "refused": true,
+      "has_citation": true,
+      "sources": [
+        "LLY 10-Q (September\u00a030, 2023) \u2014 chunk 4/43",
+        "LLY 10-Q (March\u00a031, 2025) \u2014 chunk 4/31",
+        "LLY 10-Q (June\u00a030, 2025) \u2014 chunk 4/36"
+      ]
+    },
+    {
+      "id": "q12",
+      "question": "What was JNJ's net income in Q2 2019?",
+      "expected": "UNANSWERABLE - 2019 filings not in the corpus",
+      "actual": "I cannot find this information in the provided filings.\n\nThe context provided includes SEC filings from:\n- Q1 2025 (10-Q)\n- Q2 2025 (10-Q)\n- Q2 2024 (10-Q)\n- Full years 2022, 2021, 2020, 2023, 2024, 2025 (10-K filings)\n\nThere is no Q2 2019 data in these documents.",
+      "answerable": false,
+      "category": "unanswerable_out_of_range",
+      "refused": true,
+      "has_citation": true,
+      "sources": [
+        "JNJ 10-Q (March 30, 2025) \u2014 chunk 6/47",
+        "JNJ 10-Q (June 29, 2025) \u2014 chunk 7/52",
+        "JNJ 10-Q (June 30, 2024) \u2014 chunk 7/54"
+      ]
+    },
+    {
+      "id": "q13",
+      "error": "Error code: 429 - {'type': 'error', 'error': {'type': 'rate_limit_error', 'message': \"This request would exceed your organization's rate limit of 50,000 input tokens per minute (org: 03575814-f026-4edd-99d0-9a5199699c4d, model: claude-haiku-4-5-20251001). For details, refer to: https://docs.claude.com/en/api/rate-limits. You can see the response headers for current usage. Reduce the prompt length or the maximum tokens requested, or try again later. View your current limits at https://console.anthropic.com/settings/limits. To raise this limit, purchase credits to advance to the next usage tier at https://console.anthropic.com/settings/billing.\"}, 'request_id': 'req_011CbkdV9gWwDWiRfVff8UPo'}",
+      "answerable": false,
+      "refused": false,
+      "has_citation": false,
+      "actual": "ERROR"
+    },
+    {
+      "id": "q14",
+      "question": "What was Merck's interest expense in 2023?",
+      "expected": "UNANSWERABLE - MRK does not separately disclose interest expense on the face of its income statement; it is bundled in Other (income)/expense",
+      "actual": "I cannot find this information in the provided filings.\n\nThe context provided contains excerpts from Merck's 10-K and 10-Q filings that discuss operating results, restructuring costs, capital expenditures, cash flow, and other financial metrics, but they do not include specific interest expense figures for 2023.\n\nTo find Merck's interest expense for 2023, you would need to review the complete 10-K filing for the year ended December 31, 2023, which should contain detailed information in the Conso",
+      "answerable": false,
+      "category": "unanswerable_data_gap",
+      "refused": true,
+      "has_citation": true,
+      "sources": [
+        "MRK 10-Q (September 30, 2024) \u2014 chunk 50/61",
+        "MRK 10-K (February\u00a024, 2023) \u2014 chunk 71/166",
+        "MRK 10-Q (September 30, 2025) \u2014 chunk 15/67"
+      ]
+    },
+    {
+      "id": "q15",
+      "question": "What was Eli Lilly's net income in Q1 2023?",
+      "expected": "UNANSWERABLE - Q1 2023 10-Q for LLY was not downloaded; only Q3 2023 and Q1-Q3 2024 quarterly data is available",
+      "actual": "I cannot find this information in the provided filings.\n\nThe filings contain Q1 2024 and Q1 2025 data, but do not include a Q1 2023 10-Q. The earliest quarterly data provided is from Q2 2023 (which shows six-month net income through June 30, 2023) and Q3 2023 (which shows nine-month net income through September 30, 2023), but neither isolates Q1 2023 results specifically.",
+      "answerable": false,
+      "category": "unanswerable_out_of_range",
+      "refused": true,
+      "has_citation": true,
+      "sources": [
+        "LLY 10-Q (September\u00a030, 2023) \u2014 chunk 4/43",
+        "LLY 10-Q (June\u00a030, 2025) \u2014 chunk 4/36",
+        "LLY 10-K (February\u00a016, 2024) \u2014 chunk 64/116"
+      ]
+    },
+    {
+      "id": "q16",
+      "question": "What was Merck's gross margin in 2022?",
+      "expected": "~73.6% ($43,638M gross profit / $59,283M revenue)",
+      "actual": "Merck's gross margin in 2022 was **70.6%**.\n\n[SOURCE: MRK 10-K (February 24, 2023)]\n\nThis represents a decline from 72.0% in 2021. According to the filing, the gross margin decline was primarily due to unfavorable impacts from higher amortization of intangible assets, higher sales of Lagevrio, and revenue from third-party manufacturing arrangements (which have lower gross margins). These declines were partially offset by favorable effects of product mix, foreign exchange, and charges in 2021 rel",
+      "answerable": true,
+      "category": "computed",
+      "refused": false,
+      "has_citation": true,
+      "sources": [
+        "MRK 10-K (February\u00a024, 2023) \u2014 chunk 71/166",
+        "MRK 10-K (February\u00a024, 2023) \u2014 chunk 95/166",
+        "MRK 10-K (February\u00a025, 2025) \u2014 chunk 64/168"
+      ]
+    }
+  ]
+}

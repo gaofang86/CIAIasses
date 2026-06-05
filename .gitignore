@@ -1,0 +1,12 @@
+.env
+venv/
+__pycache__/
+*.pyc
+.DS_Store
+
+# Raw SEC filings — 664MB, too large for GitHub.
+# NOT needed at runtime: vector_store already has all embeddings.
+data/
+
+# vector_store intentionally tracked — pre-built embeddings (53MB).
+# Streamlit Cloud loads from disk in ~3s, no rebuild needed.

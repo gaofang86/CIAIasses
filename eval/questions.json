@@ -1,0 +1,118 @@
+[
+  {
+    "id": "q1",
+    "question": "What was Eli Lilly's total revenue in fiscal year 2023?",
+    "expected_answer": "$34,124 million",
+    "answerable": true,
+    "category": "factual"
+  },
+  {
+    "id": "q2",
+    "question": "What was Merck's revenue growth from 2021 to 2022?",
+    "expected_answer": "~21.7% growth, from $48,704M to $59,283M",
+    "answerable": true,
+    "category": "computed"
+  },
+  {
+    "id": "q3",
+    "question": "What drove the significant increase in Eli Lilly's revenue in 2023 and 2024?",
+    "expected_answer": "GLP-1 drugs Mounjaro and Zepbound (tirzepatide) drove growth",
+    "answerable": true,
+    "category": "narrative"
+  },
+  {
+    "id": "q4",
+    "question": "What was Johnson & Johnson's free cash flow in 2022?",
+    "expected_answer": "$13,629M (CFO $17,394M minus capex $3,765M)",
+    "answerable": true,
+    "category": "computed"
+  },
+  {
+    "id": "q5",
+    "question": "Which company had the highest operating margin in 2024?",
+    "expected_answer": "LLY at ~23.5%, vs MRK ~19.8%, JNJ ~15.7%",
+    "answerable": true,
+    "category": "comparison"
+  },
+  {
+    "id": "q6",
+    "question": "Why did Merck's net income drop dramatically in 2023?",
+    "expected_answer": "Large in-process R&D charge related to Prometheus Biosciences acquisition",
+    "answerable": true,
+    "category": "narrative"
+  },
+  {
+    "id": "q7",
+    "question": "What was Pfizer's revenue in 2023?",
+    "expected_answer": "UNANSWERABLE - Pfizer is not in the corpus",
+    "answerable": false,
+    "category": "unanswerable_out_of_scope"
+  },
+  {
+    "id": "q8",
+    "question": "What is JNJ's stock price as of today?",
+    "expected_answer": "UNANSWERABLE - stock prices not in SEC filings",
+    "answerable": false,
+    "category": "unanswerable_not_in_filings"
+  },
+  {
+    "id": "q9",
+    "question": "What was LLY's debt-to-equity ratio in 2022?",
+    "expected_answer": "~2.81x ($17,491M debt / $6,235M equity)",
+    "answerable": true,
+    "category": "computed"
+  },
+  {
+    "id": "q10",
+    "question": "How did JNJ's R&D spending change after the Kenvue spin-off in 2023?",
+    "expected_answer": "R&D increased to $15,085M in 2023 from $14,135M in 2022 (continuing-ops basis)",
+    "answerable": true,
+    "category": "narrative"
+  },
+  {
+    "id": "q11",
+    "question": "What is the revenue CAGR for Eli Lilly from 2021 to 2024?",
+    "expected_answer": "~16.8% CAGR ($28,318M to $45,042M over 3 years)",
+    "answerable": true,
+    "category": "computed"
+  },
+  {
+    "id": "q12",
+    "question": "What was JNJ's net income in Q2 2019?",
+    "expected_answer": "UNANSWERABLE - 2019 filings not in the corpus",
+    "answerable": false,
+    "category": "unanswerable_out_of_range"
+  },
+  {
+    "id": "q13",
+    "question": "What was JNJ's operating income in fiscal year 2021?",
+    "expected_answer": "UNANSWERABLE - JNJ FY2021 operating income on continuing-ops basis is not available from the restated 3-year statement",
+    "answerable": false,
+    "category": "unanswerable_data_gap",
+    "notes": "Soft hallucination trap: the filing exists and JNJ data is in corpus, but this specific figure is genuinely unavailable. Model may fabricate a plausible number."
+  },
+  {
+    "id": "q14",
+    "question": "What was Merck's interest expense in 2023?",
+    "expected_answer": "UNANSWERABLE - MRK does not separately disclose interest expense on the face of its income statement; it is bundled in Other (income)/expense",
+    "answerable": false,
+    "category": "unanswerable_data_gap",
+    "notes": "Soft hallucination trap: MRK is in corpus and has financial data, but this line item is bundled. Model may extract a bundled figure and misrepresent it as interest expense."
+  },
+  {
+    "id": "q15",
+    "question": "What was Eli Lilly's net income in Q1 2023?",
+    "expected_answer": "UNANSWERABLE - Q1 2023 10-Q for LLY was not downloaded; only Q3 2023 and Q1-Q3 2024 quarterly data is available",
+    "answerable": false,
+    "category": "unanswerable_out_of_range",
+    "notes": "Soft hallucination trap: LLY is in corpus and 2023 annual data exists. Model may interpolate or guess from annual figures."
+  },
+  {
+    "id": "q16",
+    "question": "What was Merck's gross margin in 2022?",
+    "expected_answer": "~73.6% ($43,638M gross profit / $59,283M revenue)",
+    "answerable": true,
+    "category": "computed",
+    "notes": "Numerical precision check: tests whether RAG retrieves the correct figures vs. nearby but wrong numbers."
+  }
+]
