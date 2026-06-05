@@ -7,7 +7,6 @@
 ![Answer Rate](https://img.shields.io/badge/Answer%20Rate-90%25-brightgreen)
 ![Hallucination Rate](https://img.shields.io/badge/Hallucination%20Rate-0%25-brightgreen)
 ![W&B Weave](https://img.shields.io/badge/Eval-W%26B%20Weave-yellow?logo=weightsandbiases)
-![Docker](https://img.shields.io/badge/Docker-containerised-2496ED?logo=docker&logoColor=white)
 
 A three-layer financial intelligence system over SEC filings for **Johnson & Johnson**, **Merck**, and **Eli Lilly** — combining hand-verified structured metrics, RAG-powered Q&A, and automatic narrative linkage.
 
