@@ -1,4 +1,4 @@
-# CustomerInsights.AI — Pharma Financial Analysis
+# Pharma Financial Analysis
 
 ![Python](https://img.shields.io/badge/Python-3.10+-blue?logo=python&logoColor=white)
 ![Streamlit](https://img.shields.io/badge/Streamlit-1.x-FF4B4B?logo=streamlit&logoColor=white)
